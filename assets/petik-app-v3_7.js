@@ -32,7 +32,7 @@
     modeSummary: $('mode-summary'), formatSummary: $('format-summary'), note: $('availability-note'),
     saveOpen: $('save-open'), saveLabel: $('save-label'), saveDialog: $('save-dialog'), saveDialogTitle: $('save-dialog-title'),
     qualityLabel: $('quality-label'), qualitySelect: $('quality-select'), qualityHelp: $('quality-help'), confirmSave: $('confirm-save'),
-    manager: $('download-manager'), managerTitle: $('manager-title'), managerStatus: $('manager-status'),
+    manager: $('download-manager'), managerTitle: $('manager-title'), managerStatus: $('manager-status'), manualDownload: $('manual-download'),
     progress: $('progress-fill'), cancelDownload: $('cancel-download'), retryDownload: $('retry-download'), settingsDialog: $('settings-dialog'),
     customApi: $('custom-api'), settingsSave: $('settings-save'), apiHealth: $('api-health'),
     historyDialog: $('history-dialog'), historyList: $('history-list'), clearHistory: $('clear-history')
@@ -330,8 +330,8 @@
       const isVideo = type === 'video';
       const selected = state.selectedMedia.has(id);
       const imageUrl = escapeHtml(safeDirectUrl(item.thumbnail || (!isVideo ? item.url : '') || ''));
-      const directUrl = safeDirectUrl(item.directUrl || item.url || '');
-      const directButton = directUrl ? `<a class="gallery-direct-link" href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka Link Direct ${isVideo ? 'video' : 'foto'} ${index + 1}" title="Buka Link Direct">↗</a>` : '';
+      const directUrl = appOpenUrl(state.media);
+      const directButton = directUrl ? `<a class="gallery-direct-link" href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka postingan di aplikasi" title="Buka di Aplikasi">↗</a>` : '';
       const mediaPreview = imageUrl
         ? `<img src="${imageUrl}" alt="${isVideo ? 'Thumbnail video' : 'Foto'} ${index + 1}" loading="lazy" decoding="async">`
         : `<span class="gallery-media-placeholder" aria-hidden="true">${isVideo ? '▶' : '▧'}</span>`;
@@ -392,6 +392,76 @@
     if (!candidate && media?.kind === 'native' && mode === 'video' && !String(data.previewUrl || '').includes('/api/preview?')) candidate = data.previewUrl || '';
     return safeDirectUrl(candidate);
   }
+  // ---- v3.8: buka aplikasi platform & unduhan lewat browser ---------------------
+  const PLATFORM_NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', twitter: 'X', reddit: 'Reddit', vimeo: 'Vimeo', pinterest: 'Pinterest', soundcloud: 'SoundCloud', telegram: 'Telegram', threads: 'Threads', snapchat: 'Snapchat', dailymotion: 'Dailymotion', linkedin: 'LinkedIn' };
+  // Tautan postingan asli yang dirapikan agar iOS/Android membukanya di aplikasi (universal link).
+  function appOpenUrl(media) {
+    const raw = String(media?.url || '').trim();
+    if (!/^https?:\/\//i.test(raw)) return '';
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');
+      if (host === 'youtu.be') {
+        const id = u.pathname.split('/')[1] || '';
+        return /^[\w-]{11}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : raw;
+      }
+      if (host === 'youtube.com' || host === 'music.youtube.com') {
+        const shorts = u.pathname.match(/^\/(shorts|live)\/([\w-]{11})/);
+        if (shorts) return `https://www.youtube.com/${shorts[1]}/${shorts[2]}`;
+        const id = u.pathname === '/watch' ? (u.searchParams.get('v') || '') : '';
+        if (/^[\w-]{11}$/.test(id)) return `https://www.youtube.com/watch?v=${id}`;
+        return raw;
+      }
+      if (host === 'facebook.com' || host === 'fb.watch') { u.hostname = host === 'fb.watch' ? 'fb.watch' : 'www.facebook.com'; return u.toString(); }
+      if (host === 'instagram.com') { u.hostname = 'www.instagram.com'; return u.toString(); }
+      if (host === 'x.com' || host === 'twitter.com') { u.hostname = host === 'x.com' ? 'x.com' : 'twitter.com'; return u.toString(); }
+      return raw;
+    } catch { return ''; }
+  }
+  function triggerBrowserDownload(url, filename) {
+    // Server mengirim Content-Disposition: attachment, jadi browser (Chrome/Safari/lainnya)
+    // menangani unduhan lewat daftar unduhannya sendiri.
+    const link = document.createElement('a');
+    link.href = url;
+    if (filename) link.download = filename;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => link.remove(), 1500);
+  }
+  function showManualDownload(url, filename, label = 'Unduh sekarang') {
+    if (!ui.manualDownload) return;
+    ui.manualDownload.href = url;
+    if (filename) ui.manualDownload.setAttribute('download', filename); else ui.manualDownload.removeAttribute('download');
+    ui.manualDownload.textContent = `${label} ↓`;
+    ui.manualDownload.hidden = false;
+  }
+  function startProgressPolling(base, url, mode, signal) {
+    let stopped = false;
+    let lastStage = '';
+    const tick = async () => {
+      if (stopped || signal?.aborted) return;
+      try {
+        const response = await fetch(`${base}/api/progress?url=${encodeURIComponent(url)}&mode=${mode === 'audio' ? 'audio' : 'video'}`, { cache: 'no-store', signal: requestSignal(5000, signal) });
+        if (response.ok && !stopped) {
+          const data = await response.json();
+          if (data?.label && data.stage !== 'idle') {
+            const pct = Number.isFinite(data.percent) ? ` ${Math.round(data.percent)}%` : '';
+            ui.managerStatus.textContent = `${data.label}${data.stage === 'downloading' ? pct : ''}...`;
+            const stageWidth = { queued: 6, preparing: 10, downloading: 14, merging: 90, finalizing: 95, ready: 100 }[data.stage] || 10;
+            const width = data.stage === 'downloading' && Number.isFinite(data.percent) ? 14 + data.percent * 0.74 : stageWidth;
+            if (width >= parseFloat(ui.progress.style.width || '0')) ui.progress.style.width = `${Math.min(100, width)}%`;
+            lastStage = data.stage;
+          }
+        }
+      } catch { /* polling bersifat tambahan; abaikan galat jaringan */ }
+      if (!stopped) setTimeout(tick, 1500);
+    };
+    setTimeout(tick, 1200);
+    return () => { stopped = true; };
+  }
+
   function resolveDirectLink(media, mode) {
     let linkMode = mode;
     let url = directUrlForMedia(media, linkMode);
@@ -444,12 +514,13 @@
       if (image) { ui.thumb.src = image; ui.thumb.hidden = false; ui.thumbPlaceholder.hidden = true; }
       else { ui.thumb.removeAttribute('src'); ui.thumb.hidden = true; ui.thumbPlaceholder.hidden = false; }
     }
-    const directLink = resolveDirectLink(media, state.mode);
+    const directLink = appOpenUrl(media) ? { url: appOpenUrl(media) } : null;
     if (directLink) {
+      const platformName = PLATFORM_NAMES[media.platform] || 'aplikasi';
       ui.directLink.href = directLink.url;
       ui.directLink.hidden = false;
-      ui.directLink.textContent = `Buka Link Direct ${directLink.mode === 'audio' ? 'Audio' : 'Video'} ↗`;
-      ui.directLink.setAttribute('aria-label', `Buka Link Direct ${directLink.mode === 'audio' ? 'audio' : 'video'}`);
+      ui.directLink.textContent = `Buka di Aplikasi ${platformName} ↗`;
+      ui.directLink.setAttribute('aria-label', `Buka postingan di aplikasi ${platformName}`);
     } else {
       ui.directLink.removeAttribute('href');
       ui.directLink.hidden = true;
@@ -458,13 +529,13 @@
     if (media.kind === 'unsupported' || media.downloadUnavailable) {
       ui.modeSummary.textContent = 'Unduhan tidak tersedia';
       ui.formatSummary.textContent = 'Preview saja';
-      ui.note.textContent = `${media.error || 'Server unduhan belum mendukung media ini.'}${directLink ? ' Link Direct tersedia di bawah.' : ''}`;
+      ui.note.textContent = `${media.error || 'Server unduhan belum mendukung media ini.'}${directLink ? ' Kamu masih bisa membuka postingannya di aplikasi.' : ''}`;
     } else if (media.kind === 'native') {
       ui.modeSummary.textContent = state.mode === 'audio' ? `${options.length} pilihan audio tersedia` : `${options.length} pilihan kualitas video tersedia`;
       ui.formatSummary.textContent = state.mode === 'audio' ? 'MP3' : 'MP4 / video';
       ui.note.textContent = options.length
         ? 'Kualitas dipilih saat kamu menekan Simpan. Daftar mengikuti format yang tersedia dari sumber.'
-        : `Format ${state.mode === 'audio' ? 'audio' : 'video'} tidak tersedia dari tautan ini. ${directLink ? 'Gunakan Link Direct di bawah.' : state.mode === 'audio' ? 'Coba mode Video.' : (data.audioOptions || []).length ? 'Audio tersedia; pindah ke mode Audio.' : 'Belum ada format yang bisa disimpan.'}`;
+        : `Format ${state.mode === 'audio' ? 'audio' : 'video'} tidak tersedia dari tautan ini. ${directLink ? 'Buka postingannya lewat tombol di bawah.' : state.mode === 'audio' ? 'Coba mode Video.' : (data.audioOptions || []).length ? 'Audio tersedia; pindah ke mode Audio.' : 'Belum ada format yang bisa disimpan.'}`;
     } else if (media.kind === 'legacy') {
       ui.modeSummary.textContent = options.length ? `${options.length} pilihan ${state.mode === 'audio' ? 'audio' : 'video'} tersedia` : `Format ${state.mode === 'audio' ? 'audio' : 'video'} tidak tersedia`;
       ui.formatSummary.textContent = state.mode === 'audio' ? 'MP3 / audio' : 'Video';
@@ -759,7 +830,14 @@
     if (!options.length) { setStatus(`Tidak ada ${state.mode === 'audio' ? 'audio' : 'video'} yang tersedia dari tautan ini.`, 'error'); return; }
     ui.qualitySelect.innerHTML = options.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join('');
     if (options.some((item) => String(item.id) === state.selectedQuality)) ui.qualitySelect.value = state.selectedQuality;
-    else ui.qualitySelect.value = String(options[0].id);
+    else {
+      // Bawaan 720p agar berkas lebih kecil dan cepat; pilihan lain tetap bisa dipilih.
+      const heightOf = (item) => Number(String(item.id).match(/\d+/)?.[0] || String(item.label).match(/(\d{3,4})p?/)?.[1] || 0);
+      const preferred = state.mode === 'video'
+        ? (options.find((item) => heightOf(item) === 720) || options.filter((item) => heightOf(item) > 0 && heightOf(item) < 720).sort((a, b) => heightOf(b) - heightOf(a))[0])
+        : null;
+      ui.qualitySelect.value = String((preferred || options[0]).id);
+    }
     ui.saveDialogTitle.textContent = state.mode === 'audio' ? 'Simpan audio' : 'Simpan video';
     ui.qualityLabel.textContent = state.mode === 'audio' ? 'Kualitas audio' : 'Kualitas video';
     ui.qualityHelp.textContent = state.media.kind === 'native'
@@ -827,7 +905,7 @@
   function showManager(show, title = 'Menyiapkan unduhan', status = '') {
     ui.manager.hidden = !show;
     ui.cancelDownload.hidden = !show;
-    if (show) ui.retryDownload.hidden = true;
+    if (show) { ui.retryDownload.hidden = true; if (ui.manualDownload) ui.manualDownload.hidden = true; }
     if (title) ui.managerTitle.textContent = title;
     if (status) ui.managerStatus.textContent = status;
     if (show) ui.progress.style.width = '4%';
@@ -868,27 +946,20 @@
           if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
           const base = state.candidates[index];
           ui.managerStatus.textContent = `Memproses melalui API ${index + 1} dari ${state.candidates.length}...`;
-          const result = await getTunnelFromBase(base, media.url, state.mode, selectedId, true, controller.signal);
+          const stopPolling = startProgressPolling(base, media.url, state.mode, controller.signal);
+          let result;
+          try { result = await getTunnelFromBase(base, media.url, state.mode, selectedId, true, controller.signal); }
+          finally { stopPolling(); }
           if (!result?.url) continue;
           const targetUrl = new URL(result.url, base).toString();
-          try {
-            ui.managerStatus.textContent = 'Mengirim berkas ke perangkat...';
-            const outcome = await downloadStream(targetUrl, result.filename || `${state.mode === 'audio' ? 'petik-audio.mp3' : 'petik-video.mp4'}`, controller.signal);
-            ui.progress.style.width = '100%';
-            downloaded = true;
-            ui.managerStatus.textContent = outcome === 'shared' ? 'Berkas dibagikan. Pilih Simpan ke File atau aplikasi tujuan.' : 'Unduhan selesai.';
-            break;
-          } catch (error) {
-            if (error?.name === 'AbortError') throw error;
-            if (error instanceof TypeError) {
-              // The provider may return a direct URL without browser CORS permission.
-              window.open(targetUrl, '_blank', 'noopener,noreferrer');
-              downloaded = true;
-              ui.managerStatus.textContent = 'Tautan unduhan dibuka di tab baru. Pada iPhone, gunakan Bagikan untuk menyimpan berkas.';
-              break;
-            }
-            // HTTP errors (for example an expired tunnel) should try the next API.
-          }
+          const fileName = result.filename || `${state.mode === 'audio' ? 'petik-audio.mp3' : 'petik-video.mp4'}`;
+          // Unduhan ditangani browser (Chrome/Safari/lainnya) lewat daftar unduhannya sendiri.
+          ui.progress.style.width = '100%';
+          ui.managerStatus.textContent = 'Siap. Unduhan dikirim ke browser; periksa daftar unduhan browser atau aplikasi File. Jika tidak mulai, tekan Unduh sekarang.';
+          showManualDownload(targetUrl, fileName);
+          triggerBrowserDownload(targetUrl, fileName);
+          downloaded = true;
+          break;
         }
         if (!downloaded && media.platform === 'youtube') {
           const piped = await inspectPiped(media.url);
@@ -962,22 +1033,26 @@
         throw new Error(detail);
       }
       if (result.data?.status === 'tunnel' && result.data.url) {
-        ui.managerStatus.textContent = 'Mengirim arsip ZIP ke perangkat...';
-        const outcome = await downloadStream(new URL(result.data.url, media.base).toString(), result.data.filename || 'petik-foto.zip', controller.signal);
+        const zipUrl = new URL(result.data.url, media.base).toString();
+        const zipName = result.data.filename || 'petik-foto.zip';
         ui.progress.style.width = '100%';
-        ui.managerStatus.textContent = outcome === 'shared' ? 'Arsip siap dibagikan. Pilih Simpan ke File.' : 'Arsip ZIP selesai diunduh.';
+        ui.managerStatus.textContent = 'Arsip ZIP siap. Unduhan dikirim ke browser; jika tidak mulai, tekan Unduh sekarang.';
+        showManualDownload(zipUrl, zipName, 'Unduh ZIP');
+        triggerBrowserDownload(zipUrl, zipName);
         if (Number(result.data.failedCount) > 0) ui.managerStatus.textContent += ` ${result.data.failedCount} media gagal; item yang berhasil tetap disimpan.`;
       } else if (result.data?.status === 'ready' && Array.isArray(result.data.files) && result.data.files.length) {
         const files = result.data.files;
         let completed = 0;
         for (const file of files) {
           if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-          ui.managerStatus.textContent = `Mengirim media ${completed + 1} dari ${files.length}...`;
-          await downloadStream(new URL(file.url, media.base).toString(), file.filename || `petik-foto-${completed + 1}.jpg`, controller.signal);
+          ui.managerStatus.textContent = `Mengirim media ${completed + 1} dari ${files.length} ke browser (izinkan unduhan ganda bila diminta)...`;
+          const fileUrl = new URL(file.url, media.base).toString();
+          triggerBrowserDownload(fileUrl, file.filename || `petik-foto-${completed + 1}.jpg`);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
           completed++;
           ui.progress.style.width = `${Math.round(completed / files.length * 100)}%`;
         }
-        ui.managerStatus.textContent = `${completed} media selesai diproses satu per satu.`;
+        ui.managerStatus.textContent = `${completed} media dikirim ke unduhan browser satu per satu.`;
         if (Number(result.data.failedCount) > 0) ui.managerStatus.textContent += ` ${result.data.failedCount} media gagal; item yang berhasil tetap disimpan.`;
       } else {
         throw new Error('Server tidak mengembalikan berkas media.');
