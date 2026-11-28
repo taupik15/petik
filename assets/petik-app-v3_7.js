@@ -623,7 +623,7 @@
           const id = youtubeId(url);
           state.media = {
             kind: 'unsupported', platform, url, index: -1,
-            error: 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi tombol Simpan tidak tersedia.',
+            error: 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi tombol Simpan tidak tersedia.' + (lastInspectError ? ' Alasan dari server: ' + lastInspectError : ''),
             data: {
               title: meta.title || 'Video YouTube', author: meta.author || '',
               thumbnail: meta.thumbnail || (id ? `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg` : ''),
