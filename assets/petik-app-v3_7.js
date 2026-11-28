@@ -166,7 +166,20 @@
     } catch { return {}; }
   }
   function isInspectSuccess(data) { return Boolean(data && data.success === true && data.status === 'ready'); }
-  async function inspectCandidate(base, url, platform, index, externalSignal = null) {
+  // Render Free can restart mid-request (memory limit). Wait for /health and retry once.
+  async function waitForApiRestart(base, externalSignal, maxMs = 80000) {
+    const until = Date.now() + maxMs;
+    while (Date.now() < until) {
+      if (externalSignal?.aborted) return false;
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      try {
+        const response = await fetch(`${base}/health`, { cache: 'no-store', signal: requestSignal(6000, externalSignal) });
+        if (response.ok) return true;
+      } catch (error) { if (externalSignal?.aborted) return false; }
+    }
+    return false;
+  }
+  async function inspectCandidate(base, url, platform, index, externalSignal = null, retried = false) {
     let response;
     try {
       response = await fetch(`${base}/api/inspect`, {
@@ -175,6 +188,11 @@
       });
     } catch (error) {
       if (externalSignal?.aborted) throw error;
+      state.inspectNetworkFailure = true;
+      if (!retried && platform === 'youtube' && base === apiBase(API_PRIMARY)) {
+        setStatus('Server API sempat restart. Menunggu server siap lalu mencoba lagi...');
+        if (await waitForApiRestart(base, externalSignal)) return inspectCandidate(base, url, platform, index, externalSignal, true);
+      }
       return null;
     }
     const data = await parseJson(response);
@@ -607,6 +625,7 @@
     try {
       let found = null;
       let lastInspectError = '';
+      state.inspectNetworkFailure = false;
       for (let index = 0; index < state.candidates.length; index++) {
         if (taskId !== state.currentTask) return;
         const result = await inspectCandidate(state.candidates[index], url, platform, index, controller.signal);
@@ -623,7 +642,7 @@
           const id = youtubeId(url);
           state.media = {
             kind: 'unsupported', platform, url, index: -1,
-            error: 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi tombol Simpan tidak tersedia.' + (lastInspectError ? ' Alasan dari server: ' + lastInspectError : ''),
+            error: 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi tombol Simpan tidak tersedia.' + (lastInspectError ? ' Alasan dari server: ' + lastInspectError : (state.inspectNetworkFailure ? ' Server API tidak merespons (kemungkinan restart karena memori). Tunggu sekitar 1 menit lalu coba lagi.' : '')),
             data: {
               title: meta.title || 'Video YouTube', author: meta.author || '',
               thumbnail: meta.thumbnail || (id ? `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg` : ''),
