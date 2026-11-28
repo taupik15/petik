@@ -760,6 +760,7 @@
       return null;
     }
     if (result.response.ok && result.data?.status === 'tunnel' && result.data.url) return result.data;
+    state.lastTunnelError = String(result.data?.error?.code || result.data?.error || result.data?.message || `HTTP ${result.response.status}`).slice(0, 160);
     // Only try the legacy Cobalt route when the native route is genuinely absent.
     if (!allowLegacy || ![404, 405].includes(result.response.status)) return null;
     try {
@@ -902,7 +903,8 @@
       if (taskId !== state.currentTask) return;
       if (media.platform === 'youtube' && error?.name !== 'AbortError') {
         media.downloadUnavailable = true;
-        media.error = 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi media ini tidak dapat disimpan melalui API saat ini.';
+        media.error = 'YouTube belum didukung oleh server unduhan yang tersedia. Preview tetap ditampilkan, tetapi media ini tidak dapat disimpan melalui API saat ini.' + (state.lastTunnelError ? ' Alasan dari server: ' + state.lastTunnelError : '');
+        state.lastTunnelError = '';
         renderMedia();
         ui.manager.hidden = true;
         setStatus(media.error, 'error');
