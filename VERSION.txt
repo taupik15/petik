@@ -1,8 +1,8 @@
-Petik Website v3.7.4 (YouTube patch v1.16.1)
+Petik Website v3.8.0 (YouTube patch v1.16.1)
 Theme: warm cream / ivory / terracotta (unchanged)
-YouTube: tombol "Putar preview" memakai embed resmi dari perangkat pengguna, tetap bisa diputar saat API kena HTTP 429
-Pesan 429 YouTube tetap ditangani (cooldown, Retry-After)
-API contract: Petik Universal API v1.16.0 (YouTube via Cloudflare WARP/proxy)
-v3.7.2: iframe preview lama dibuang saat tautan YouTube berganti; alasan error API YouTube kini ditampilkan
-v3.7.3: alasan kegagalan tahap unduh (kode error API) ditampilkan
-v3.7.4: otomatis menunggu dan mencoba ulang bila server API restart saat Ambil YouTube
+v3.8.0:
+- Tombol "Buka Link Direct" diganti "Buka di Aplikasi {Platform}": membuka postingan asli (tautan dirapikan) agar iOS/Android membukanya di aplikasi; tombol di galeri ikut
+- Simpan Video/Audio/ZIP: unduhan ditangani browser yang sedang dipakai (Chrome, Safari, dll.); tombol "Unduh sekarang" sebagai cadangan; tanpa bilah progres/lembar Bagikan untuk jalur API utama
+- Status proses nyata dari server (menunggu antrean, mengunduh %, menggabungkan, siap) lewat /api/progress
+- Kualitas video bawaan 720p bila belum ada pilihan tersimpan
+- Butuh Petik Universal API v1.18.0
