@@ -1,9 +1,5 @@
-Petik Website v3.7.0
-Theme: warm cream / ivory / terracotta (retained from v3.6.0)
-Mixed media: ordered photo + video carousel gallery
-Selection: mixed photo/video multi-select
-Downloads: individual media and mixed ZIP with partial-success reporting
-Direct links: independent per media item when a direct source URL is available
-Preview: per-item photo/video preview dialog; primary video preview panel hidden by default
-Mobile: responsive gallery and preview layout
-API contract: Petik Universal API v1.8.0
+Petik Website v3.7.1 (YouTube patch v1.16.0)
+Theme: warm cream / ivory / terracotta (unchanged)
+YouTube: tombol "Putar preview" memakai embed resmi dari perangkat pengguna, tetap bisa diputar saat API kena HTTP 429
+Pesan 429 YouTube tetap ditangani (cooldown, Retry-After)
+API contract: Petik Universal API v1.16.0 (YouTube via Cloudflare WARP/proxy)
