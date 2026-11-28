@@ -1,5 +1,6 @@
-Petik Website v3.7.1 (YouTube patch v1.16.0)
+Petik Website v3.7.2 (YouTube patch v1.16.1)
 Theme: warm cream / ivory / terracotta (unchanged)
 YouTube: tombol "Putar preview" memakai embed resmi dari perangkat pengguna, tetap bisa diputar saat API kena HTTP 429
 Pesan 429 YouTube tetap ditangani (cooldown, Retry-After)
 API contract: Petik Universal API v1.16.0 (YouTube via Cloudflare WARP/proxy)
+v3.7.2: iframe preview lama dibuang saat tautan YouTube berganti; alasan error API YouTube kini ditampilkan
