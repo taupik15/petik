@@ -1,7 +1,9 @@
 (() => {
   'use strict';
 
-  const API_PRIMARY = 'https://petik-universal-api-masx.onrender.com';
+  // v3.9: dua server Petik. YouTube punya server sendiri (WARP + PO Token); semua sosmed lain di server satunya.
+  const API_SOCIAL = 'https://petik-universal-api-masx.onrender.com';
+  const API_YT = 'https://petik-universal-api-i3u5.onrender.com';
   const COBALT_APIS = ['https://rue-cobalt.xenon.zone', 'https://cobaltapi.cjs.nz'];
   const PIPED_APIS = ['https://api.piped.private.coffee'];
   const STORAGE = { api: 'petik.api', history: 'petik.history', prefs: 'petik.prefs' };
@@ -95,26 +97,31 @@
       return 'other';
     } catch { return 'other'; }
   }
-  function candidates() {
-    const entries = [apiBase(safeStorageGet(STORAGE.api)), apiBase(API_PRIMARY), ...COBALT_APIS.map(apiBase)].filter(Boolean);
+  function petikApi(platform) { return platform === 'youtube' ? API_YT : API_SOCIAL; }
+  function isPetikBase(base) { return base === apiBase(API_SOCIAL) || base === apiBase(API_YT); }
+  function candidates(platform) {
+    const entries = [apiBase(safeStorageGet(STORAGE.api)), apiBase(petikApi(platform)), ...COBALT_APIS.map(apiBase)].filter(Boolean);
     return [...new Set(entries)];
   }
-  // Render Free tidur setelah ~15 menit tanpa pemakaian. Anggap server perlu bangun
+  // Render Free tidur setelah ~15 menit tanpa pemakaian. Anggap sebuah server perlu bangun
   // kalau belum pernah terbukti hidup atau sudah lebih dari 10 menit sejak terakhir.
-  function primaryMayBeAsleep() {
-    return !state.apiReadyAt || Date.now() - state.apiReadyAt > 10 * 60 * 1000;
-  }
-  let warmPromise = null;
-  function warmUp() {
-    if (warmPromise) return warmPromise;
-    warmPromise = fetch(`${API_PRIMARY}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(100000) })
+  const apiReady = {};
+  function markReady(base) { if (base) apiReady[base] = Date.now(); }
+  function mayBeAsleep(base) { return !apiReady[base] || Date.now() - apiReady[base] > 10 * 60 * 1000; }
+  const warmPromises = {};
+  // Server YouTube hanya dibangunkan saat tautan YouTube ditempel, supaya jam Render Free tidak terbuang.
+  function warmUp(platform = 'social') {
+    const base = apiBase(petikApi(platform));
+    if (warmPromises[base]) return warmPromises[base];
+    if (!mayBeAsleep(base)) return Promise.resolve();
+    warmPromises[base] = fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(100000) })
       .then(async (response) => {
         const data = await parseJson(response);
-        if (response.ok && data?.status === 'healthy') state.apiReadyAt = Date.now();
+        if (response.ok && data?.status === 'healthy') markReady(base);
       })
       .catch(() => { /* diam saja; Ambil tetap mencoba API berikutnya */ })
-      .finally(() => { warmPromise = null; });
-    return warmPromise;
+      .finally(() => { delete warmPromises[base]; });
+    return warmPromises[base];
   }
   function setStatus(message, kind = '') {
     ui.status.hidden = !message;
@@ -138,6 +145,7 @@
     const url = normaliseUrl(ui.url.value);
     const platform = url ? platformOf(url) : 'other';
     ui.detected.textContent = url && platform !== 'other' ? `Terdeteksi: ${LABELS[platform]}` : '';
+    if (platform === 'youtube') warmUp('youtube');
   }
   function timeoutSignal(ms) { return AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; }
   function requestSignal(ms, externalSignal = null) {
@@ -184,12 +192,12 @@
     try {
       response = await fetch(`${base}/api/inspect`, {
         method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }), signal: requestSignal(base === apiBase(API_PRIMARY) ? 100000 : 60000, externalSignal)
+        body: JSON.stringify({ url }), signal: requestSignal(isPetikBase(base) ? 100000 : 60000, externalSignal)
       });
     } catch (error) {
       if (externalSignal?.aborted) throw error;
       state.inspectNetworkFailure = true;
-      if (!retried && platform === 'youtube' && base === apiBase(API_PRIMARY)) {
+      if (!retried && platform === 'youtube' && base === apiBase(API_YT)) {
         setStatus('Server API sempat restart. Menunggu server siap lalu mencoba lagi...');
         if (await waitForApiRestart(base, externalSignal)) return inspectCandidate(base, url, platform, index, externalSignal, true);
       }
@@ -200,7 +208,7 @@
       // Route native previews through Petik's byte-range proxy. Safari/iOS needs
       // proper 206 + Content-Range responses for inline playback and seeking.
       if (data.previewUrl) data.previewUrl = `${base}/api/preview?url=${encodeURIComponent(url)}`;
-      if (base === apiBase(API_PRIMARY)) state.apiReadyAt = Date.now();
+      if (isPetikBase(base)) markReady(base);
       return { kind: 'native', base, index, platform: data.service || platform, data };
     }
     // Keep a useful backend reason when the native API rejects a URL; legacy
@@ -690,9 +698,10 @@
     const controller = new AbortController();
     state.inspectController = controller;
     setBusy(true, 'Memeriksa media dan layanan API...');
-    if (candidates()[0] === apiBase(API_PRIMARY) && primaryMayBeAsleep()) setStatus('Server Petik sedang bangun, biasanya 30–60 detik. Mohon tunggu...');
+    const firstBase = candidates(platform)[0];
+    if (isPetikBase(firstBase) && mayBeAsleep(firstBase)) setStatus('Server Petik sedang bangun, biasanya 30–60 detik. Mohon tunggu...');
     const metaPromise = noembed(url, controller.signal);
-    state.candidates = candidates();
+    state.candidates = candidates(platform);
     try {
       let found = null;
       let lastInspectError = '';
@@ -1137,20 +1146,27 @@
   });
   ui.galleryNone.addEventListener('click', () => { state.selectedMedia.clear(); renderGallery(); });
   ui.galleryDownload.addEventListener('click', downloadGallerySelection);
-  async function refreshApiHealth() {
-    ui.apiHealth.textContent = 'Memeriksa API Petik...';
+  async function checkOneApi(label, base) {
     try {
-      const response = await fetch(`${API_PRIMARY}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(15000) });
+      const response = await fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(15000) });
       const data = await parseJson(response);
-      if (response.ok && data?.status === 'healthy') state.apiReadyAt = Date.now();
-      ui.apiHealth.textContent = response.ok && data?.status === 'healthy'
-        ? `API Petik aktif · versi ${data.version || 'tidak diketahui'} · yt-dlp ${data.ytdlpVersion || ''} + gallery-dl ${data.galleryDlVersion || 'belum terpasang'} + FFmpeg + ${data.javascriptRuntime || 'runtime JS belum terdeteksi'}`
-        : `API Petik merespons tetapi statusnya tidak sehat (HTTP ${response.status}).`;
+      if (response.ok && data?.status === 'healthy') {
+        markReady(base);
+        return `${label}: aktif · versi ${data.version || 'tidak diketahui'}${data.role ? ` · peran ${data.role}` : ''}`;
+      }
+      return `${label}: merespons tetapi tidak sehat (HTTP ${response.status}).`;
     } catch {
-      ui.apiHealth.textContent = 'API Petik belum merespons. Render Free mungkin sedang bangun atau koneksi sedang gagal.';
+      return `${label}: belum merespons. Render Free mungkin sedang bangun atau koneksi sedang gagal.`;
     }
-    if (state.lastApiUsed) ui.apiHealth.textContent += `
-API terakhir berhasil: ${state.lastApiUsed}`;
+  }
+  async function refreshApiHealth() {
+    ui.apiHealth.textContent = 'Memeriksa server Petik...';
+    const lines = await Promise.all([
+      checkOneApi('Server sosmed', apiBase(API_SOCIAL)),
+      checkOneApi('Server YouTube', apiBase(API_YT))
+    ]);
+    ui.apiHealth.textContent = lines.join('\n');
+    if (state.lastApiUsed) ui.apiHealth.textContent += `\nAPI terakhir berhasil: ${state.lastApiUsed}`;
   }
   $('settings-open').addEventListener('click', () => {
     ui.customApi.value = safeStorageGet(STORAGE.api);
@@ -1178,7 +1194,7 @@ API terakhir berhasil: ${state.lastApiUsed}`;
   ui.cancelDownload.hidden = true;
   ui.retryDownload.hidden = true;
   // Surface the current backend URL in settings without probing it on every page load.
-  ui.apiHealth.textContent = `API Petik utama: ${API_PRIMARY}`;
+  ui.apiHealth.textContent = `Server sosmed: ${API_SOCIAL}\nServer YouTube: ${API_YT}`;
   // Bangunkan server Render di latar belakang selagi pengguna menempel tautan.
-  warmUp();
+  warmUp('social');
 })();
