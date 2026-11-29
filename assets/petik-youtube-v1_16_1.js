@@ -91,6 +91,13 @@
       && code === 'error.api.youtube.restricted'
       && /anti.?bot|pemeriksaan anti-bot|sign in to confirm|not a bot/i.test(message);
 
+    if (isInspect && (isYoutubeRateLimit || isBotCheck)) {
+      // v1.21: beri tahu modul pemulihan (restart server YouTube) tanpa mengubah alur lama.
+      let origin = '';
+      try { origin = new URL(info.pathname ? (input instanceof Request ? input.url : String(input)) : '', window.location.href).origin; } catch (_) { origin = ''; }
+      try { window.dispatchEvent(new CustomEvent('petik:youtube-issue', { detail: { issue: isYoutubeRateLimit ? 'rate_limit' : 'bot_check', base: origin, url: String(info.payload?.url || '') } })); } catch (_) { /* no-op */ }
+    }
+
     if (isYoutubeRateLimit) {
       lastYoutubeIssue = 'rate_limit';
       lastYoutubeIssueMessage = message;
@@ -222,7 +229,7 @@
   else startEmbedObserver();
 
   window.PetikYouTubeDiagnostics = Object.freeze({
-    version: '1.16.1',
+    version: '1.21.0',
     get lastIssue() { return lastYoutubeIssue; },
     get lastIssueMessage() { return lastYoutubeIssueMessage; },
     get retryAfterSeconds() { return lastYoutubeRetryAfter; }
