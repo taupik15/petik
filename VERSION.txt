@@ -1,8 +1,10 @@
-Petik Website v3.8.0 (YouTube patch v1.16.1)
+Petik Website v3.9.0 (YouTube patch v1.16.1)
 Theme: warm cream / ivory / terracotta (unchanged)
+v3.9.0:
+- Dua server: YouTube -> https://petik-universal-api-i3u5.onrender.com, semua platform lain -> https://petik-universal-api-masx.onrender.com
+- Server YouTube hanya dibangunkan saat tautan YouTube ditempel (hemat jam Render Free)
+- Pengaturan menampilkan status kedua server
+- Aset lama yang tidak dipakai dibuang (v3, v3_3 s/d v3_6, index-BPhoLowD.js, petik.css, dst.)
+- Butuh Petik Universal API v1.19.0 di kedua server
 v3.8.0:
-- Tombol "Buka Link Direct" diganti "Buka di Aplikasi {Platform}": membuka postingan asli (tautan dirapikan) agar iOS/Android membukanya di aplikasi; tombol di galeri ikut
-- Simpan Video/Audio/ZIP: unduhan ditangani browser yang sedang dipakai (Chrome, Safari, dll.); tombol "Unduh sekarang" sebagai cadangan; tanpa bilah progres/lembar Bagikan untuk jalur API utama
-- Status proses nyata dari server (menunggu antrean, mengunduh %, menggabungkan, siap) lewat /api/progress
-- Kualitas video bawaan 720p bila belum ada pilihan tersimpan
-- Butuh Petik Universal API v1.18.0
+- Tombol "Buka di Aplikasi {Platform}", unduhan lewat browser, status proses nyata (/api/progress), kualitas bawaan 720p
