@@ -1,4 +1,4 @@
-Petik Website v3.9.0 (YouTube patch v1.16.1)
+Petik Website v3.8.0 (YouTube patch v1.16.1)
 Theme: warm cream / ivory / terracotta (unchanged)
 v3.8.0:
 - Tombol "Buka Link Direct" diganti "Buka di Aplikasi {Platform}": membuka postingan asli (tautan dirapikan) agar iOS/Android membukanya di aplikasi; tombol di galeri ikut
@@ -6,8 +6,3 @@ v3.8.0:
 - Status proses nyata dari server (menunggu antrean, mengunduh %, menggabungkan, siap) lewat /api/progress
 - Kualitas video bawaan 720p bila belum ada pilihan tersimpan
 - Butuh Petik Universal API v1.18.0
-
-v3.9.0:
-- Kompatibel dengan Petik Universal API v1.19.0.
-- Menampilkan pemberitahuan bahwa metadata/tautan dapat diteruskan ke layanan publik cadangan saat diperlukan.
-- Tidak mengubah alur inspect, preview, kualitas, galeri campuran, ZIP, atau direct download.
