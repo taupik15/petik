@@ -1,5 +1,9 @@
-Petik Website v3.9.0 (YouTube patch v1.16.1)
+Petik Website v3.10.0 (YouTube patch v1.21.0)
 Theme: warm cream / ivory / terracotta (unchanged)
+v3.10.0:
+- Pemulihan server YouTube dari web: mode Otomatis (restart sekali + ulang Ambil) atau Manual (tombol), diatur di Pengaturan
+- Opsi "Kode restart" untuk restart paksa; manual via dashboard Render tetap bisa
+- Butuh Petik Universal API v1.21.0 di server YouTube
 v3.9.0:
 - Dua server: YouTube -> https://petik-universal-api-i3u5.onrender.com, semua platform lain -> https://petik-universal-api-masx.onrender.com
 - Server YouTube hanya dibangunkan saat tautan YouTube ditempel (hemat jam Render Free)
