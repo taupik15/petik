@@ -178,10 +178,23 @@
       ? AbortSignal.any([externalSignal, timed])
       : (externalSignal || timed);
     const response = await fetch(url, {
-      method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+      method: 'POST', cache: 'no-store', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(data), signal
     });
     return { response, data: await parseJson(response) };
+  }
+  function retryDelay(response, attempt) {
+    const retryAfter = Number(response?.headers?.get('Retry-After') || 0);
+    return Math.min(5000, Math.max(900, retryAfter > 0 ? retryAfter * 1000 : 900 * attempt));
+  }
+  function waitForRetry(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(new DOMException('Dibatalkan', 'AbortError'));
+      const timer = setTimeout(done, ms);
+      function done() { signal?.removeEventListener('abort', abort); resolve(); }
+      function abort() { clearTimeout(timer); reject(new DOMException('Dibatalkan', 'AbortError')); }
+      signal?.addEventListener('abort', abort, { once: true });
+    });
   }
   async function noembed(url, externalSignal = null) {
     try {
@@ -982,26 +995,54 @@
     ui.saveDialog.showModal();
   }
   async function getTunnelFromBase(base, url, mode, quality, outputFormat = 'original', audioQuality = 'best', allowLegacy = true, signal = null) {
-    let result;
     const downloadTimeout = platformOf(url) === 'youtube' ? 300000 : 180000;
-    try {
-      result = await postJson(`${base}/api/download`, { url, mode, quality, format: outputFormat, audioQuality }, downloadTimeout, signal);
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      return null;
+    const requestBody = { url, mode, quality, format: outputFormat, audioQuality };
+    let result = null;
+    // Render Free / upstream extractors can briefly return 429 or 5xx between
+    // consecutive mode changes. Retry the same API once before abandoning it.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        result = await postJson(`${base}/api/download`, requestBody, downloadTimeout, signal);
+        if (result.response.ok || ![408, 425, 429, 500, 502, 503, 504].includes(result.response.status) || attempt === 2) break;
+        await waitForRetry(retryDelay(result.response, attempt), signal);
+      } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        if (attempt === 2) {
+          state.lastTunnelError = `Koneksi API gagal: ${String(error?.message || error).slice(0, 150)}`;
+          return null;
+        }
+        await waitForRetry(900 * attempt, signal);
+      }
     }
-    if (result.response.ok && result.data?.status === 'tunnel' && result.data.url) return result.data;
-    const apiError = result.data?.error;
+    if (result?.response.ok && result.data?.status === 'tunnel' && result.data.url) {
+      state.lastTunnelError = '';
+      return result.data;
+    }
+    const apiError = result?.data?.error;
     const apiMessage = apiError?.context?.message || apiError?.message
-      || (typeof apiError === 'string' ? apiError : '') || result.data?.message || '';
-    state.lastTunnelError = `HTTP ${result.response.status}${apiMessage ? `: ${apiMessage}` : ''}`.slice(0, 220);
+      || (typeof apiError === 'string' ? apiError : '') || result?.data?.message || '';
+    state.lastTunnelError = result
+      ? `HTTP ${result.response.status}${apiMessage ? `: ${apiMessage}` : ''}`.slice(0, 220)
+      : (state.lastTunnelError || 'API tidak mengembalikan respons.');
     // Only try the legacy Cobalt route when the native route is genuinely absent.
-    if (!allowLegacy || ![404, 405].includes(result.response.status)) return null;
-    try {
-      const legacy = await postJson(`${base}/`, { url, videoQuality: quality, format: outputFormat, audioQuality, downloadMode: mode === 'audio' ? 'audio' : 'auto', filenameStyle: 'pretty' }, downloadTimeout, signal);
-      if (legacy.response.ok && legacy.data?.url && ['tunnel', 'redirect'].includes(legacy.data.status)) return legacy.data;
-    } catch (error) {
-      if (signal?.aborted) throw error;
+    if (!allowLegacy || !result || ![404, 405].includes(result.response.status)) return null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const legacy = await postJson(`${base}/`, { url, videoQuality: quality, format: outputFormat, audioQuality, downloadMode: mode === 'audio' ? 'audio' : 'auto', filenameStyle: 'pretty' }, downloadTimeout, signal);
+        if (legacy.response.ok && legacy.data?.url && ['tunnel', 'redirect'].includes(legacy.data.status)) {
+          state.lastTunnelError = '';
+          return legacy.data;
+        }
+        const detail = legacy.data?.error?.context?.message || legacy.data?.error?.message || legacy.data?.message || '';
+        state.lastTunnelError = `Cobalt HTTP ${legacy.response.status}${detail ? `: ${detail}` : ''}`.slice(0, 220);
+        if (![408, 425, 429, 500, 502, 503, 504].includes(legacy.response.status) || attempt === 2) break;
+        await waitForRetry(retryDelay(legacy.response, attempt), signal);
+      } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        state.lastTunnelError = `Koneksi Cobalt gagal: ${String(error?.message || error).slice(0, 150)}`;
+        if (attempt === 2) break;
+        await waitForRetry(900 * attempt, signal);
+      }
     }
     return null;
   }
@@ -1021,6 +1062,7 @@
     const media = state.media;
     if (!media || state.busy || !activeQualityOptions().length) return;
     const taskId = state.currentTask;
+    state.lastTunnelError = '';
     const selectedId = ui.qualitySelect.value;
     if (state.mode === 'audio') state.audioQuality = selectedId;
     else state.selectedQuality = selectedId;
@@ -1087,7 +1129,10 @@
             }
           }
         }
-        if (!downloaded) throw new Error('Semua API gagal memproses media. Coba ulang atau gunakan API lain di Pengaturan.');
+        if (!downloaded) {
+          const detail = state.lastTunnelError ? ` Detail terakhir: ${state.lastTunnelError}` : '';
+          throw new Error(`Semua API gagal memproses media. Coba lagi beberapa saat atau gunakan API lain di Pengaturan.${detail}`);
+        }
       }
       setStatus('Permintaan unduhan selesai. Periksa folder Unduhan atau aplikasi File.', 'success');
     } catch (error) {
