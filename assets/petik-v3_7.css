@@ -57,7 +57,9 @@ body{background:radial-gradient(ellipse at 50% -18%,#fffdf8 0,transparent 58%),v
 .preview-panel-head p{margin-top:3px;color:var(--petik-muted);font-size:11px}
 .preview-live-label{padding:5px 9px;border-radius:999px;background:#f0e9df;color:#8d613f;font-size:10px;font-weight:700}
 .preview-panel video{display:block;width:100%;max-height:440px;aspect-ratio:16/9;object-fit:contain;background:#171411;border-radius:12px}
-.preview-panel video[hidden]{display:none}
+.preview-panel video[hidden],.preview-panel img[hidden],.preview-panel audio[hidden]{display:none}
+.preview-panel img{display:block;width:100%;max-height:440px;object-fit:contain;border-radius:12px;background:#171411}
+.preview-panel audio{display:block;width:100%;margin:8px 0}
 .direct-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;margin-top:9px;padding:0 14px;border:1px solid #d7bda7;border-radius:13px;background:#fffaf4;color:#9b5d36;font-size:14px;font-weight:700;text-decoration:none}
 .direct-link:hover{background:#f7ecdf}
 .direct-link[hidden],.preview-toggle[hidden],.preview-panel[hidden]{display:none!important}
