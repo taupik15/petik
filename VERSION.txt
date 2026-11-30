@@ -1,7 +1,7 @@
-Petik Website v3.12.1 (API companion v1.24.1)
+Petik Website v3.12.2 (API companion v1.24.1)
 
-v3.12.1:
-- Pertahankan pemilih Video/Audio setelah inspeksi untuk video tunggal dan Carousel.
-- Mode Audio dapat mengekstrak trek audio dari video tunggal maupun item video di Carousel.
-- Mode Video di Carousel memproses foto/video; audio mandiri tetap khusus mode Audio.
-- Preview dan aturan media tunggal/Carousel tetap dipertahankan.
+v3.12.2:
+- Tambahkan retry terbatas untuk respons API/Cobalt sementara (408/425/429/5xx) dan kegagalan koneksi saat unduhan berulang.
+- Paksa POST API tanpa cache agar pergantian Video/Audio pada tautan yang sama tidak memakai respons lama.
+- Tampilkan detail kegagalan API terakhir jika seluruh kandidat gagal, bukan hanya pesan umum.
+- Pertahankan seluruh aturan preview, mode Video/Audio, dan Carousel dari v3.12.1.
