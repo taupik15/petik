@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // v3.16: dua server Petik. YouTube punya server sendiri (WARP + PO Token); semua sosmed lain di server satunya.
+  // v3.9: dua server Petik. YouTube punya server sendiri (WARP + PO Token); semua sosmed lain di server satunya.
   const API_SOCIAL = 'https://petik-universal-api-masx.onrender.com';
   const API_YT = 'https://petik-universal-api-i3u5.onrender.com';
   const COBALT_APIS = ['https://rue-cobalt.xenon.zone', 'https://cobaltapi.cjs.nz'];
@@ -574,7 +574,7 @@
     ui.author.textContent = data.author ? `Oleh ${data.author}` : '';
 
     const singleDirect = singleItem ? safeDirectUrl(singleItem.directUrl || singleItem.url || '') : '';
-    const videoSource = media.previewFailed ? '' : safeDirectUrl(media.previewOverride || data.previewDirectUrl || data.previewUrl || media.previewUrl || (singleType === 'video' ? singleDirect : ''));
+    const videoSource = media.previewFailed ? '' : safeDirectUrl(media.previewOverride || data.previewUrl || media.previewUrl || (singleType === 'video' ? singleDirect : ''));
     const imageSource = singleType === 'photo' ? singleDirect : '';
     const audioSource = singleType === 'audio' ? singleDirect : (!singleItem && state.mode === 'audio' ? safeDirectUrl(data.directUrls?.audio || '') : '');
     const embedSource = media.platform === 'spotify' ? safeSpotifyEmbedUrl(data.embedUrl || '') : '';
@@ -764,15 +764,6 @@
       media.previewOverride = '';
       media.previewFailed = true;
       media.previewNote = 'Pratinjau cadangan juga tidak dapat diputar di browser ini.';
-      renderMedia();
-      return;
-    }
-    // Prefer CDN preview to save Render outbound. If it cannot play in this
-    // browser, retry once through Petik's Range-aware proxy before Cobalt.
-    if (media.data?.previewDirectUrl && media.data?.previewUrl && !media.directPreviewFailed) {
-      media.directPreviewFailed = true;
-      media.data.previewDirectUrl = '';
-      media.previewFailed = false;
       renderMedia();
       return;
     }
@@ -1491,10 +1482,7 @@
       const data = await parseJson(response);
       if (response.ok && data?.status === 'healthy') {
         markReady(base);
-        const limits = data.downloadLimits || {};
-        const limitText = Number.isFinite(Number(limits.maxFileMB)) && Number.isFinite(Number(limits.maxDurationMinutes))
-          ? ` · maks ${Math.round(Number(limits.maxFileMB))} MB / ${Math.round(Number(limits.maxDurationMinutes))} menit` : '';
-        return `${label}: aktif · versi ${data.version || 'tidak diketahui'}${data.role ? ` · peran ${data.role}` : ''}${limitText}`;
+        return `${label}: aktif · versi ${data.version || 'tidak diketahui'}${data.role ? ` · peran ${data.role}` : ''}`;
       }
       return `${label}: merespons tetapi tidak sehat (HTTP ${response.status}).`;
     } catch {
