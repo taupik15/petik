@@ -1,7 +1,9 @@
-Petik Website v3.12.2 (API companion v1.24.1)
+Petik Website v3.13.0 (API companion v1.25.0)
 
-v3.12.2:
-- Tambahkan retry terbatas untuk respons API/Cobalt sementara (408/425/429/5xx) dan kegagalan koneksi saat unduhan berulang.
-- Paksa POST API tanpa cache agar pergantian Video/Audio pada tautan yang sama tidak memakai respons lama.
-- Tampilkan detail kegagalan API terakhir jika seluruh kandidat gagal, bukan hanya pesan umum.
-- Pertahankan seluruh aturan preview, mode Video/Audio, dan Carousel dari v3.12.1.
+v3.13.0:
+- Memperbaiki jalur Audio untuk satu video agar memakai endpoint unduhan tunggal, bukan extractor Carousel.
+- Mempertahankan pemilih mode Video/Audio setelah pemeriksaan dan perpindahan mode tanpa inspeksi ulang.
+- Memperbaiki alur unduhan berulang pada tautan yang sama melalui request no-store dan retry terbatas.
+- Menjaga preview video-only TikTok agar preview tidak hilang ketika sumber memisahkan trek audio/video.
+- Memperbaiki jalur media foto/video Pinterest dan fallback publik Reddit di API v1.25.0.
+- Mempertahankan Carousel, preview tunggal, pengaturan format/kualitas, dan split API YouTube/sosial.
