@@ -1288,7 +1288,7 @@
     if (items.length === 1) {
       const item = items[0];
       const type = item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
-      if (type === 'photo' || type === 'audio' || (type === 'video' && state.mode === 'audio') || !qualityOptions().length) {
+      if (type === 'photo' || type === 'audio' || !qualityOptions().length) {
         state.selectedMedia = new Set([Number(item.id) || 1]);
         openGallerySettings();
         return;
