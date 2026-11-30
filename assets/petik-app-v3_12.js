@@ -352,6 +352,10 @@
     const limit = state.media.data.mediaLimit || state.media.data.galleryLimit || 20;
     ui.galleryInfo.textContent = `${items.length} media ditemukan · ${photos} foto · ${videos} video · ${audios} audio. Maksimal ${limit} media per proses.`;
     ui.galleryCount.textContent = `${selectedCount} dari ${items.length} dipilih`;
+    const actionableCount = items.filter((item) => {
+      const type = typeOf(item);
+      return state.selectedMedia.has(Number(item.id)) && (state.mode === 'audio' ? ['video', 'audio'].includes(type) : ['photo', 'video'].includes(type));
+    }).length;
     ui.galleryGrid.innerHTML = items.map((item, index) => {
       const id = Number(item.id) || index + 1;
       const type = typeOf(item);
@@ -378,8 +382,12 @@
         <input type="checkbox" data-media-index="${id}" aria-label="Pilih ${typeLabel.toLowerCase()} ${index + 1}" ${selected ? 'checked' : ''}>
       </div>`;
     }).join('');
-    ui.galleryDownload.textContent = `Atur & unduh media terpilih (${selectedCount})`;
-    ui.galleryDownload.disabled = selectedCount === 0 || state.busy;
+    ui.galleryDownload.textContent = `Atur & unduh ${state.mode === 'audio' ? 'Audio' : 'Video'} terpilih (${actionableCount})`;
+    const zipHelp = ui.galleryZip.closest('label')?.querySelector('small');
+    if (zipHelp) zipHelp.textContent = state.mode === 'audio'
+      ? 'Gabungkan audio mandiri dan audio hasil ekstraksi video. Foto dilewati.'
+      : 'Gabungkan foto dan video terpilih. Audio mandiri dilewati.';
+    ui.galleryDownload.disabled = actionableCount === 0 || state.busy;
     ui.galleryAll.disabled = selectedCount === items.length || state.busy;
     ui.galleryNone.disabled = selectedCount === 0 || state.busy;
     ui.galleryZip.disabled = state.busy;
@@ -626,27 +634,37 @@
       const audios = galleryItems.filter((item) => typeOf(item) === 'audio').length;
       ui.modeSummary.textContent = `${galleryItems.length} media dalam Carousel`;
       ui.formatSummary.textContent = 'Foto · Video · Audio';
-      ui.note.textContent = `${photos} foto · ${videos} video · ${audios} audio. Semua unduhan dilakukan melalui Carousel; audio yang melekat pada video tetap menjadi bagian dari video.`;
+      ui.note.textContent = state.mode === 'audio'
+        ? `${photos} foto · ${videos} video · ${audios} audio. Mode Audio melewati foto, mengekstrak suara dari video, dan menyertakan audio mandiri.`
+        : `${photos} foto · ${videos} video · ${audios} audio. Mode Video mengunduh foto dan video melalui Carousel; suara tetap melekat pada video.`;
     } else if (singleType === 'photo') {
       ui.modeSummary.textContent = '1 foto tersedia';
       ui.formatSummary.textContent = 'Foto';
       ui.note.textContent = 'Foto siap dipratinjau dan disimpan. Pengaturan format dan resolusi tersedia sebelum unduhan.';
     } else if (singleType === 'video') {
       ui.modeSummary.textContent = '1 video tersedia';
-      ui.formatSummary.textContent = 'Video';
-      ui.note.textContent = 'Video siap dipratinjau dan disimpan bersama audionya jika disediakan oleh sumber.';
+      ui.formatSummary.textContent = state.mode === 'audio' ? 'Audio' : 'Video';
+      ui.note.textContent = state.mode === 'audio'
+        ? 'Mode Audio mengekstrak trek suara dari video. Jika video tidak memiliki audio, Petik akan memberi tahu tanpa membuat file kosong.'
+        : 'Video siap dipratinjau dan disimpan bersama audionya jika disediakan oleh sumber.';
     } else if (singleType === 'audio') {
       ui.modeSummary.textContent = '1 audio tersedia';
       ui.formatSummary.textContent = 'Audio';
       ui.note.textContent = 'Audio siap dipratinjau dan disimpan.';
     }
 
+    const hasGalleryVideo = galleryItems.some((item) => typeOf(item) === 'video');
+    const hasGalleryAudio = galleryItems.some((item) => typeOf(item) === 'audio');
+    const hasGalleryPhoto = galleryItems.some((item) => typeOf(item) === 'photo');
     const hasVideoOptions = (data.videoOptions || []).length > 0 || media.kind === 'piped' && (media.streams?.videos || []).length > 0;
     const hasAudioOptions = (data.audioOptions || []).length > 0 || media.kind === 'piped' && (media.streams?.audios || []).length > 0;
-    const onlyStandaloneType = singleType === 'photo' || singleType === 'video' || singleType === 'audio';
-    ui.modeTabs.hidden = isMultiMedia || onlyStandaloneType || (!hasVideoOptions && !hasAudioOptions);
-    ui.videoTab.hidden = onlyStandaloneType || !hasVideoOptions;
-    ui.audioTab.hidden = onlyStandaloneType || !hasAudioOptions;
+    const canUseVideoMode = hasVideoOptions || hasGalleryVideo || hasGalleryPhoto;
+    const canUseAudioMode = hasAudioOptions || hasGalleryVideo || hasGalleryAudio;
+    const onlyStandalonePhoto = singleType === 'photo';
+    const modeChoices = canUseVideoMode || canUseAudioMode;
+    ui.modeTabs.hidden = onlyStandalonePhoto || !modeChoices;
+    ui.videoTab.hidden = !canUseVideoMode;
+    ui.audioTab.hidden = !canUseAudioMode;
     ui.videoTab.classList.toggle('active', state.mode === 'video');
     ui.audioTab.classList.toggle('active', state.mode === 'audio');
     ui.videoTab.setAttribute('aria-selected', String(state.mode === 'video'));
@@ -855,9 +873,12 @@
           if (id) found.data.thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
         }
       }
-      if (found.platform === 'soundcloud' || (found.data && !(found.data.videoOptions || []).length && (found.data.audioOptions || []).length)) {
+      const inspectedItems = found.data?.mediaItems || found.data?.photoItems || [];
+      const hasGalleryVideoOrPhoto = inspectedItems.some((item) => !['audio'].includes(item.type || (item.kind === 'audio' ? 'audio' : item.kind === 'video' ? 'video' : 'photo')));
+      const hasGalleryAudioOnly = inspectedItems.length > 0 && inspectedItems.every((item) => (item.type || (item.kind === 'audio' ? 'audio' : item.kind === 'video' ? 'video' : 'photo')) === 'audio');
+      if (found.platform === 'soundcloud' || hasGalleryAudioOnly || (found.data && !(found.data.videoOptions || []).length && (found.data.audioOptions || []).length && !hasGalleryVideoOrPhoto)) {
         state.mode = 'audio';
-      } else if (found.data && !(found.data.audioOptions || []).length && (found.data.videoOptions || []).length) {
+      } else if (hasGalleryVideoOrPhoto || (found.data && (found.data.videoOptions || []).length)) {
         state.mode = 'video';
       }
       state.media = { ...found, url, originalPlatform: platform };
@@ -1001,7 +1022,8 @@
     if (!media || state.busy || !activeQualityOptions().length) return;
     const taskId = state.currentTask;
     const selectedId = ui.qualitySelect.value;
-    state.selectedQuality = selectedId;
+    if (state.mode === 'audio') state.audioQuality = selectedId;
+    else state.selectedQuality = selectedId;
     savePreferences();
     const option = activeQualityOptions().find((item) => String(item.id) === selectedId) || activeQualityOptions()[0];
     const outputFormat = ui.formatSelect.hidden ? 'original' : ui.formatSelect.value;
@@ -1099,10 +1121,16 @@
   function openGallerySettings() {
     const selected = galleryMediaItems().filter((item) => state.selectedMedia.has(Number(item.id)));
     if (!selected.length) { setStatus('Pilih minimal satu media.', 'error'); return; }
-    const types = new Set(selected.map((item) => item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo')));
-    ui.photoSettings.hidden = !types.has('photo');
-    ui.videoSettings.hidden = !types.has('video');
-    ui.audioSettings.hidden = !types.has('audio');
+    const typeOf = (item) => item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
+    const eligible = selected.filter((item) => state.mode === 'audio' ? ['video', 'audio'].includes(typeOf(item)) : ['photo', 'video'].includes(typeOf(item)));
+    if (!eligible.length) {
+      setStatus(state.mode === 'audio' ? 'Pilihan terpilih tidak berisi video atau audio untuk diunduh.' : 'Pilihan terpilih tidak berisi foto atau video untuk diunduh.', 'error');
+      return;
+    }
+    const types = new Set(eligible.map(typeOf));
+    ui.photoSettings.hidden = state.mode !== 'video' || !types.has('photo');
+    ui.videoSettings.hidden = state.mode !== 'video' || !types.has('video');
+    ui.audioSettings.hidden = state.mode !== 'audio' || !(types.has('video') || types.has('audio'));
     if (!ui.gallerySettingsDialog.open) ui.gallerySettingsDialog.showModal();
   }
 
@@ -1112,6 +1140,14 @@
       videoFormat: ui.galleryVideoFormat.value, videoQuality: ui.galleryVideoQuality.value,
       audioFormat: ui.galleryAudioFormat.value, audioQuality: ui.galleryAudioQuality.value
     };
+    if (state.mode === 'audio') {
+      state.audioFormat = state.gallerySettings.audioFormat;
+      state.audioQuality = state.gallerySettings.audioQuality;
+    } else {
+      state.videoFormat = state.gallerySettings.videoFormat;
+      state.selectedQuality = state.gallerySettings.videoQuality;
+    }
+    savePreferences();
     ui.gallerySettingsDialog.close();
     downloadGallerySelection();
   }
@@ -1128,10 +1164,13 @@
     let individualLinksReady = false;
     renderGallery();
     if (ui.saveOpen) ui.saveOpen.disabled = true;
-    showManager(true, ui.galleryZip.checked ? 'Mengemas media menjadi ZIP' : `Mengunduh ${indices.length} media`, 'Meminta media dari server...');
+    const modeLabel = state.mode === 'audio' ? 'audio' : 'foto dan video';
+    showManager(true, ui.galleryZip.checked ? `Mengemas ${modeLabel} menjadi ZIP` : `Menyiapkan ${modeLabel}`, 'Meminta media dari server...');
     try {
-      ui.managerStatus.textContent = media.platform === 'threads' ? 'Mengambil media Threads dari halaman publik...' : 'Mengambil media terpilih dari sumber...' ;
-      const result = await postJson(`${media.base}/api/gallery/download`, { url: media.url, indices, zip: ui.galleryZip.checked, ...(state.gallerySettings || {}) }, 300000, controller.signal);
+      ui.managerStatus.textContent = state.mode === 'audio'
+        ? 'Mengambil audio mandiri dan mengekstrak trek suara dari video terpilih...'
+        : media.platform === 'threads' ? 'Mengambil foto dan video Threads dari halaman publik...' : 'Mengambil foto dan video terpilih dari sumber...';
+      const result = await postJson(`${media.base}/api/gallery/download`, { url: media.url, indices, mode: state.mode, zip: ui.galleryZip.checked, ...(state.gallerySettings || {}) }, 300000, controller.signal);
       if (!result.response.ok) {
         const detail = result.data?.error?.context?.message || result.data?.error?.message || `Server mengembalikan HTTP ${result.response.status}.`;
         throw new Error(detail);
@@ -1204,7 +1243,7 @@
     if (items.length === 1) {
       const item = items[0];
       const type = item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
-      if (type === 'photo' || !qualityOptions().length) {
+      if (type === 'photo' || type === 'audio' || (type === 'video' && state.mode === 'audio') || !qualityOptions().length) {
         state.selectedMedia = new Set([Number(item.id) || 1]);
         openGallerySettings();
         return;
