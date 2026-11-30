@@ -1,6 +1,9 @@
-# petik
+# Petik Website v3.10.1
 
-## v3.9.0
-Routing dua server (YouTube terpisah dari sosmed), warm-up server YouTube sesuai kebutuhan, status dua server di pengaturan. Butuh API v1.19.0 di kedua server.
+Perbaikan unduhan browser untuk YouTube dan galeri multi-media. Website memakai dua API:
+- YouTube: `https://petik-universal-api-i3u5.onrender.com`
+- Selain YouTube: `https://petik-universal-api-masx.onrender.com`
 
-Setelah mengunggah, hapus di repo file lama di `assets/` yang tidak dipakai lagi (petik-app-v3.js, v3_3 s/d v3_6, index-BPhoLowD.js, petik.css, petik-v3_6.css, petik-gallery-v3_5/6.css) bila masih ada.
+Unduhan satu file dan ZIP diserahkan sebagai URL berkas langsung ke browser. Untuk pilihan multi-file tanpa ZIP, website menampilkan tautan unduhan terpisah agar setiap unduhan dimulai melalui tindakan pengguna; ini menghindari pemblokiran unduhan otomatis berulang pada browser mobile.
+
+Pasangan backend: Petik Universal API v1.21.1.

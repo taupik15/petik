@@ -1,4 +1,11 @@
-Petik Website v3.10.0 (YouTube patch v1.21.0)
+Petik Website v3.10.1 (API companion v1.21.1)
+v3.10.1:
+- Unduhan YouTube memakai tautan berkas server secara langsung melalui browser, bukan mengambil seluruh stream menjadi Blob di halaman Petik.
+- Token unduhan Petik dipastikan diarahkan ke service yang membuat tokennya.
+- Unduhan multi-item tanpa ZIP menampilkan tautan terpisah untuk setiap file agar browser mobile tidak memblokir item kedua dan seterusnya.
+- ZIP tetap diunduh sebagai satu berkas.
+- Kegagalan HTTP 404 saat menyiapkan unduhan YouTube menampilkan pesan spesifik dan opsi coba lagi; tidak lagi disamakan dengan platform tidak didukung.
+- Memerlukan API Petik v1.21.1.
 Theme: warm cream / ivory / terracotta (unchanged)
 v3.10.0:
 - Pemulihan server YouTube dari web: mode Otomatis (restart sekali + ulang Ambil) atau Manual (tombol), diatur di Pengaturan
