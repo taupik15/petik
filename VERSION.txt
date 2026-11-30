@@ -1,17 +1,7 @@
-Petik Website v3.12.0 (API companion v1.24.0)
-v3.12.0:
-- Aturan menu media universal: satu foto/video/audio memakai menu Simpan tunggal; dua atau lebih media memakai Carousel.
-- Preview tunggal mendukung foto, video, dan audio; Carousel dapat menampilkan dan mempratinjau ketiga jenis media.
-- Menu dan tab Simpan Foto/Video/Audio disembunyikan saat postingan memiliki beberapa media; semua item dipilih dan diunduh melalui Carousel.
-- Status Carousel menampilkan hitungan foto, video, dan audio; tombol Simpan tunggal tetap bisa dipakai ulang setelah unduhan Carousel/media tunggal.
-- Memerlukan Petik Universal API v1.24.0. Routing YouTube dan sosial tetap menggunakan URL API yang sama.
-v3.11.0:
-- Threads: resolver share dan Carousel campuran foto/video ditingkatkan di API v1.23.0.
-- Kontrak mediaItems[] dan pengaturan format/kualitas multi-media tetap dipertahankan.
-v3.10.1:
-- Unduhan YouTube memakai tautan berkas server secara langsung melalui browser, bukan mengambil seluruh stream menjadi Blob di halaman Petik.
-- Token unduhan Petik dipastikan diarahkan ke service yang membuat tokennya.
-- Unduhan multi-item tanpa ZIP menampilkan tautan terpisah untuk setiap file agar browser mobile tidak memblokir item kedua dan seterusnya.
-- ZIP tetap diunduh sebagai satu berkas.
-- Kegagalan HTTP 404 saat menyiapkan unduhan YouTube menampilkan pesan spesifik dan opsi coba lagi.
-Theme: warm cream / ivory / terracotta (unchanged)
+Petik Website v3.12.1 (API companion v1.24.1)
+
+v3.12.1:
+- Pertahankan pemilih Video/Audio setelah inspeksi untuk video tunggal dan Carousel.
+- Mode Audio dapat mengekstrak trek audio dari video tunggal maupun item video di Carousel.
+- Mode Video di Carousel memproses foto/video; audio mandiri tetap khusus mode Audio.
+- Preview dan aturan media tunggal/Carousel tetap dipertahankan.

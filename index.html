@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,640&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
-  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.12.0">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.12.0">
+  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.12.1">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.12.1">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.0"></script>
-  <script defer src="./assets/petik-app-v3_12.js?v=3.12.0"></script>
+  <script defer src="./assets/petik-app-v3_12.js?v=3.12.1"></script>
   <script defer src="./assets/petik-recovery-v1_21.js?v=1.21.0"></script>
 </head>
 <body>
@@ -120,7 +120,7 @@
         <h3>Audio</h3>
         <label class="field-label dialog-label" for="gallery-audio-format">Format audio</label>
         <select id="gallery-audio-format" class="quality-select"><option value="original">Format asli</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option><option value="flac">FLAC</option></select>
-        <p class="dialog-help">Target kbps mengenkode ulang audio; WAV/FLAC tidak memakai target bitrate lossy. Konversi tidak menambah detail dari sumber.</p>
+        <p class="dialog-help">Audio hasil ekstraksi mempertahankan codec sumber jika formatnya dikenali; M4A digunakan sebagai fallback untuk codec lain. Audio mandiri mempertahankan format sumber. Target kbps mengenkode ulang audio; WAV/FLAC tidak memakai target bitrate lossy. Konversi tidak menambah detail dari sumber.</p>
         <label class="field-label dialog-label" for="gallery-audio-quality">Kualitas audio</label>
         <select id="gallery-audio-quality" class="quality-select"><option value="best">Tertinggi / tanpa batas bitrate</option><option value="320">Target 320 kbps</option><option value="256">Target 256 kbps</option><option value="192">Target 192 kbps</option><option value="128">Target 128 kbps</option></select>
       </section>
