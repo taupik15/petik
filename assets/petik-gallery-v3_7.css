@@ -17,3 +17,14 @@
 .gallery-download-links-note{margin:0;color:var(--petik-muted);font-size:12px;line-height:1.5}
 .gallery-download-link{display:block;min-width:0;padding:12px 14px;border:1px solid var(--petik-line);border-radius:12px;background:var(--petik-surface2);color:var(--petik-accent);font-size:13px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
 .gallery-download-link:active{opacity:.75}
+
+/* Petik 3.11: configurable per-media downloads */
+.media-settings-dialog{width:min(100% - 28px,500px);overflow:auto}
+.media-setting-group{margin-top:18px;padding-top:14px;border-top:1px solid var(--petik-line)}
+.media-setting-group h3{font:600 17px/1.2 "Fraunces",serif;color:var(--petik-accent)}
+.media-setting-group[hidden]{display:none}
+.media-setting-group .dialog-label{display:block;margin-top:12px}
+.media-settings-dialog .dialog-actions{position:sticky;bottom:-20px;padding-top:12px;padding-bottom:2px;background:var(--petik-surface)}
+.gallery-thumb.is-audio{background:#34283e}
+.gallery-thumb.is-audio .gallery-media-placeholder{color:#f5e4ff;background:linear-gradient(145deg,#51405f,#211a29)}
+.gallery-preview-content audio{display:block;width:min(calc(100% - 28px),520px);margin:28px auto}

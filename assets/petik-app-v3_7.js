@@ -29,11 +29,17 @@
     galleryPanel: $('gallery-panel'), galleryInfo: $('gallery-info'), galleryCount: $('gallery-count'), galleryGrid: $('gallery-grid'), galleryLinks: $('gallery-download-links'),
     galleryAll: $('gallery-select-all'), galleryNone: $('gallery-select-none'), galleryZip: $('gallery-zip'), galleryDownload: $('gallery-download'),
     galleryPreviewDialog: $('gallery-preview-dialog'), galleryPreviewTitle: $('gallery-preview-title'), galleryPreviewContent: $('gallery-preview-content'),
+    gallerySettingsDialog: $('gallery-settings-dialog'), gallerySettingsConfirm: $('gallery-settings-confirm'),
+    photoSettings: $('gallery-photo-settings'), videoSettings: $('gallery-video-settings'), audioSettings: $('gallery-audio-settings'),
+    galleryPhotoFormat: $('gallery-photo-format'), galleryPhotoResolution: $('gallery-photo-resolution'),
+    galleryVideoFormat: $('gallery-video-format'), galleryVideoQuality: $('gallery-video-quality'),
+    galleryAudioFormat: $('gallery-audio-format'), galleryAudioQuality: $('gallery-audio-quality'),
     result: $('result-card'), preview: $('media-preview'), previewPanel: $('preview-panel'), previewToggle: $('preview-toggle'), directLink: $('direct-link'), thumb: $('media-thumb'), thumbPlaceholder: $('thumbnail-placeholder'),
     platform: $('result-platform'), duration: $('result-duration'), title: $('result-title'), author: $('result-author'),
     modeSummary: $('mode-summary'), formatSummary: $('format-summary'), note: $('availability-note'),
     saveOpen: $('save-open'), saveLabel: $('save-label'), saveDialog: $('save-dialog'), saveDialogTitle: $('save-dialog-title'),
     qualityLabel: $('quality-label'), qualitySelect: $('quality-select'), qualityHelp: $('quality-help'), confirmSave: $('confirm-save'),
+    formatLabel: $('format-label'), formatSelect: $('format-select'),
     manager: $('download-manager'), managerTitle: $('manager-title'), managerStatus: $('manager-status'), manualDownload: $('manual-download'),
     progress: $('progress-fill'), cancelDownload: $('cancel-download'), retryDownload: $('retry-download'), settingsDialog: $('settings-dialog'),
     customApi: $('custom-api'), settingsSave: $('settings-save'), apiHealth: $('api-health'),
@@ -49,15 +55,16 @@
   function readPreferences() {
     try {
       const value = JSON.parse(safeStorageGet(STORAGE.prefs, '{}'));
-      return { mode: value?.mode === 'audio' ? 'audio' : 'video', quality: String(value?.quality || 'max') };
-    } catch { return { mode: 'video', quality: 'max' }; }
+      const current = value?.version === 2;
+      return { mode: value?.mode === 'audio' ? 'audio' : 'video', quality: current ? String(value?.quality || 'max') : 'max', videoFormat: current ? String(value?.videoFormat || 'original') : 'original', audioFormat: current ? String(value?.audioFormat || 'original') : 'original', audioQuality: current ? String(value?.audioQuality || 'best') : 'best' };
+    } catch { return { mode: 'video', quality: 'max', videoFormat: 'original', audioFormat: 'original', audioQuality: 'best' }; }
   }
   const initialPreferences = readPreferences();
   const state = {
     mode: initialPreferences.mode, busy: false, media: null, candidates: [], apiIndex: -1,
-    downloadController: null, inspectController: null, previewOpen: false, selectedQuality: initialPreferences.quality, selectedMedia: new Set(), history: readHistory(), currentTask: 0, lastApiUsed: ''
+    downloadController: null, inspectController: null, previewOpen: false, selectedQuality: initialPreferences.quality, videoFormat: initialPreferences.videoFormat, audioFormat: initialPreferences.audioFormat, audioQuality: initialPreferences.audioQuality, gallerySettings: null, selectedMedia: new Set(), history: readHistory(), currentTask: 0, lastApiUsed: ''
   };
-  function savePreferences() { safeStorageSet(STORAGE.prefs, JSON.stringify({ mode: state.mode, quality: state.selectedQuality })); }
+  function savePreferences() { safeStorageSet(STORAGE.prefs, JSON.stringify({ version: 2, mode: state.mode, quality: state.selectedQuality, videoFormat: state.videoFormat, audioFormat: state.audioFormat, audioQuality: state.audioQuality })); }
   function saveHistory(item) {
     state.history = [item, ...state.history.filter((entry) => entry.url !== item.url)].slice(0, 12);
     safeStorageSet(STORAGE.history, JSON.stringify(state.history));
@@ -336,37 +343,41 @@
       return;
     }
     ui.galleryPanel.hidden = false;
-    const photos = items.filter((item) => (item.type || (item.kind === 'video' ? 'video' : 'photo')) === 'photo').length;
-    const videos = items.length - photos;
+    const typeOf = (item) => item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
+    const photos = items.filter((item) => typeOf(item) === 'photo').length;
+    const videos = items.filter((item) => typeOf(item) === 'video').length;
+    const audios = items.filter((item) => typeOf(item) === 'audio').length;
     const selectedCount = items.filter((item) => state.selectedMedia.has(Number(item.id))).length;
     const limit = state.media.data.mediaLimit || state.media.data.galleryLimit || 20;
-    ui.galleryInfo.textContent = `${items.length} media ditemukan · ${photos} foto · ${videos} video. Maksimal ${limit} media per proses.`;
+    ui.galleryInfo.textContent = `${items.length} media ditemukan · ${photos} foto · ${videos} video · ${audios} audio. Maksimal ${limit} media per proses.`;
     ui.galleryCount.textContent = `${selectedCount} dari ${items.length} dipilih`;
     ui.galleryGrid.innerHTML = items.map((item, index) => {
       const id = Number(item.id) || index + 1;
-      const type = item.type || (item.kind === 'video' ? 'video' : 'photo');
+      const type = typeOf(item);
       const isVideo = type === 'video';
+      const isAudio = type === 'audio';
       const selected = state.selectedMedia.has(id);
-      const imageUrl = escapeHtml(safeDirectUrl(item.thumbnail || (!isVideo ? item.url : '') || ''));
+      const imageUrl = escapeHtml(safeDirectUrl(item.thumbnail || (!isVideo && !isAudio ? item.url : '') || ''));
       const directUrl = appOpenUrl(state.media);
       const directButton = directUrl ? `<a class="gallery-direct-link" href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka postingan di aplikasi" title="Buka di Aplikasi">↗</a>` : '';
       const mediaPreview = imageUrl
-        ? `<img src="${imageUrl}" alt="${isVideo ? 'Thumbnail video' : 'Foto'} ${index + 1}" loading="lazy" decoding="async">`
-        : `<span class="gallery-media-placeholder" aria-hidden="true">${isVideo ? '▶' : '▧'}</span>`;
-      const duration = isVideo && Number.isFinite(Number(item.duration)) && Number(item.duration) > 0
+        ? `<img src="${imageUrl}" alt="${isVideo ? 'Thumbnail video' : isAudio ? 'Sampul audio' : 'Foto'} ${index + 1}" loading="lazy" decoding="async">`
+        : `<span class="gallery-media-placeholder" aria-hidden="true">${isVideo ? '▶' : isAudio ? '♫' : '▧'}</span>`;
+      const duration = (isVideo || isAudio) && Number.isFinite(Number(item.duration)) && Number(item.duration) > 0
         ? `<span class="gallery-duration">${Math.floor(Number(item.duration) / 60)}:${String(Math.floor(Number(item.duration) % 60)).padStart(2, '0')}</span>` : '';
-      return `<div class="gallery-thumb${isVideo ? ' is-video' : ' is-photo'}${selected ? ' selected' : ''}" title="${isVideo ? 'Video' : 'Foto'} ${index + 1}">
+      const typeLabel = isVideo ? 'VIDEO' : isAudio ? 'AUDIO' : 'FOTO';
+      return `<div class="gallery-thumb${isVideo ? ' is-video' : isAudio ? ' is-audio' : ' is-photo'}${selected ? ' selected' : ''}" title="${typeLabel} ${index + 1}">
         ${mediaPreview}
         <span class="gallery-number">${index + 1}</span>
-        <span class="gallery-type">${isVideo ? 'VIDEO' : 'FOTO'}</span>
+        <span class="gallery-type">${typeLabel}</span>
         ${duration}
         <span class="gallery-check" aria-hidden="true">${selected ? '✓' : ''}</span>
-        <button class="gallery-preview-trigger" type="button" data-preview-media-index="${id}" aria-label="Pratinjau ${isVideo ? 'video' : 'foto'} ${index + 1}">${isVideo ? '▶' : '⌕'}</button>
+        <button class="gallery-preview-trigger" type="button" data-preview-media-index="${id}" aria-label="Pratinjau ${typeLabel.toLowerCase()} ${index + 1}">${isVideo ? '▶' : isAudio ? '♫' : '⌕'}</button>
         ${directButton}
-        <input type="checkbox" data-media-index="${id}" aria-label="Pilih ${isVideo ? 'video' : 'foto'} ${index + 1}" ${selected ? 'checked' : ''}>
+        <input type="checkbox" data-media-index="${id}" aria-label="Pilih ${typeLabel.toLowerCase()} ${index + 1}" ${selected ? 'checked' : ''}>
       </div>`;
     }).join('');
-    ui.galleryDownload.textContent = `Unduh media terpilih (${selectedCount})`;
+    ui.galleryDownload.textContent = `Atur & unduh media terpilih (${selectedCount})`;
     ui.galleryDownload.disabled = selectedCount === 0 || state.busy;
     ui.galleryAll.disabled = selectedCount === items.length || state.busy;
     ui.galleryNone.disabled = selectedCount === 0 || state.busy;
@@ -376,13 +387,16 @@
   function openGalleryPreview(mediaId) {
     const item = galleryMediaItems().find((candidate, index) => Number(candidate.id) === mediaId || (!candidate.id && index + 1 === mediaId));
     if (!item) return;
-    const isVideo = (item.type || (item.kind === 'video' ? 'video' : 'photo')) === 'video';
+    const itemType = item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo');
+    const isVideo = itemType === 'video';
+    const isAudio = itemType === 'audio';
     const source = safeDirectUrl(item.directUrl || item.url || item.thumbnail || '');
     if (!source) { setStatus('URL media ini tidak tersedia untuk pratinjau langsung.', 'error'); return; }
-    ui.galleryPreviewTitle.textContent = `${isVideo ? 'Pratinjau video' : 'Pratinjau foto'} · ${item.label || `Media ${mediaId}`}`;
+    ui.galleryPreviewTitle.textContent = `${isVideo ? 'Pratinjau video' : isAudio ? 'Pratinjau audio' : 'Pratinjau foto'} · ${item.label || `Media ${mediaId}`}`;
     const poster = safeDirectUrl(item.thumbnail || '');
     ui.galleryPreviewContent.innerHTML = isVideo
       ? `<video controls playsinline preload="metadata"${poster ? ` poster="${escapeHtml(poster)}"` : ''}><source src="${escapeHtml(source)}"></video>`
+      : isAudio ? `<audio controls preload="metadata" src="${escapeHtml(source)}"></audio>`
       : `<img src="${escapeHtml(source)}" alt="${escapeHtml(item.label || 'Foto Petik')}" loading="eager">`;
     if (!ui.galleryPreviewDialog.open) ui.galleryPreviewDialog.showModal();
   }
@@ -603,7 +617,7 @@
       const videos = galleryItems.length - photos;
       ui.modeSummary.textContent = `${photos} foto · ${videos} video tersedia`;
       ui.formatSummary.textContent = 'Foto / video';
-      ui.note.textContent = 'Pilih foto dan video yang ingin disimpan. Kamu bisa mengunduh satu per satu atau menggabungkannya menjadi ZIP.';
+      ui.note.textContent = 'Pilih foto, video, dan audio yang ingin disimpan. Kamu bisa mengunduh satu per satu atau menggabungkannya menjadi ZIP.';
     }
     renderGallery();
   }
@@ -682,6 +696,8 @@
     state.apiIndex = -1;
     if (ui.saveDialog.open) ui.saveDialog.close();
     if (ui.galleryPreviewDialog?.open) ui.galleryPreviewDialog.close();
+    if (ui.gallerySettingsDialog?.open) ui.gallerySettingsDialog.close();
+    state.gallerySettings = null;
     ui.result.hidden = true;
     ui.galleryPanel.hidden = true;
     ui.galleryGrid.innerHTML = '';
@@ -863,35 +879,53 @@
     if (state.media.kind === 'legacy') return currentModeOptions();
     return [];
   }
+  function activeQualityOptions() {
+    if (state.mode === 'audio' && state.media?.kind === 'native') {
+      return [
+        { id: 'best', label: 'Tertinggi / tanpa pembatasan bitrate' },
+        { id: '320', label: 'Target 320 kbps' }, { id: '256', label: 'Target 256 kbps' },
+        { id: '192', label: 'Target 192 kbps' }, { id: '128', label: 'Target 128 kbps' }
+      ];
+    }
+    return qualityOptions();
+  }
+
   function openSaveDialog() {
     if (!state.media) return;
-    const options = qualityOptions();
+    const options = activeQualityOptions();
     if (!options.length) { setStatus(`Tidak ada ${state.mode === 'audio' ? 'audio' : 'video'} yang tersedia dari tautan ini.`, 'error'); return; }
     ui.qualitySelect.innerHTML = options.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.label)}</option>`).join('');
-    if (options.some((item) => String(item.id) === state.selectedQuality)) ui.qualitySelect.value = state.selectedQuality;
-    else {
-      // Bawaan 720p agar berkas lebih kecil dan cepat; pilihan lain tetap bisa dipilih.
-      const heightOf = (item) => Number(String(item.id).match(/\d+/)?.[0] || String(item.label).match(/(\d{3,4})p?/)?.[1] || 0);
-      const preferred = state.mode === 'video'
-        ? (options.find((item) => heightOf(item) === 720) || options.filter((item) => heightOf(item) > 0 && heightOf(item) < 720).sort((a, b) => heightOf(b) - heightOf(a))[0])
-        : null;
-      ui.qualitySelect.value = String((preferred || options[0]).id);
+    const preferredQuality = state.mode === 'audio' ? state.audioQuality : state.selectedQuality;
+    if (options.some((item) => String(item.id) === preferredQuality)) ui.qualitySelect.value = preferredQuality;
+    else ui.qualitySelect.value = String(options[0].id);
+    const canConvert = state.media.kind === 'native';
+    ui.formatLabel.hidden = !canConvert;
+    ui.formatSelect.hidden = !canConvert;
+    if (state.mode === 'audio') {
+      ui.saveDialogTitle.textContent = 'Simpan audio';
+      ui.qualityLabel.textContent = 'Kualitas / bitrate audio';
+      ui.formatLabel.textContent = 'Format audio';
+      ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="wav">WAV</option><option value="flac">FLAC</option>';
+      ui.formatSelect.value = state.audioFormat || 'original';
+      if (state.media.kind === 'piped') ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan bitrate tidak dikonversi oleh Petik.';
+      else ui.qualityHelp.textContent = 'Format asli mempertahankan sumber. Target kbps diterapkan saat konversi; WAV/FLAC tidak memakai batas bitrate lossy. Konversi tidak menambah detail dari sumber.';
+    } else {
+      ui.saveDialogTitle.textContent = 'Simpan video';
+      ui.qualityLabel.textContent = 'Resolusi maksimum';
+      ui.formatLabel.textContent = 'Format video';
+      ui.formatSelect.innerHTML = '<option value="original">Format asli</option><option value="mp4">MP4</option>';
+      ui.formatSelect.value = state.videoFormat || 'original';
+      if (state.media.kind === 'native') ui.qualityHelp.textContent = 'Tertinggi memilih resolusi terbaik yang tersedia. Pilihan angka membatasi tinggi tanpa upscale; pembatasan resolusi dapat mengubah kontainer menjadi MP4.';
+      else ui.qualityHelp.textContent = 'Stream langsung dari sumber. Format dan resolusi tidak dikonversi oleh Petik.';
     }
-    ui.saveDialogTitle.textContent = state.mode === 'audio' ? 'Simpan audio' : 'Simpan video';
-    ui.qualityLabel.textContent = state.mode === 'audio' ? 'Kualitas audio' : 'Kualitas video';
-    ui.qualityHelp.textContent = state.media.kind === 'native'
-      ? 'Pilihan ini berasal dari format yang tersedia pada sumber media.'
-      : state.media.kind === 'piped'
-        ? 'Pilih stream yang tersedia. Jika browser tidak dapat mengambil berkas, tautan akan dibuka langsung.'
-        : 'Ini adalah batas kualitas maksimum, bukan jaminan resolusi. API akan memilih format terbaik yang tersedia.';
     ui.confirmSave.disabled = false;
     ui.saveDialog.showModal();
   }
-  async function getTunnelFromBase(base, url, mode, quality, allowLegacy = true, signal = null) {
+  async function getTunnelFromBase(base, url, mode, quality, outputFormat = 'original', audioQuality = 'best', allowLegacy = true, signal = null) {
     let result;
     const downloadTimeout = platformOf(url) === 'youtube' ? 300000 : 180000;
     try {
-      result = await postJson(`${base}/api/download`, { url, mode, quality }, downloadTimeout, signal);
+      result = await postJson(`${base}/api/download`, { url, mode, quality, format: outputFormat, audioQuality }, downloadTimeout, signal);
     } catch (error) {
       if (signal?.aborted) throw error;
       return null;
@@ -904,7 +938,7 @@
     // Only try the legacy Cobalt route when the native route is genuinely absent.
     if (!allowLegacy || ![404, 405].includes(result.response.status)) return null;
     try {
-      const legacy = await postJson(`${base}/`, { url, videoQuality: quality, downloadMode: mode === 'audio' ? 'audio' : 'auto', filenameStyle: 'pretty' }, downloadTimeout, signal);
+      const legacy = await postJson(`${base}/`, { url, videoQuality: quality, format: outputFormat, audioQuality, downloadMode: mode === 'audio' ? 'audio' : 'auto', filenameStyle: 'pretty' }, downloadTimeout, signal);
       if (legacy.response.ok && legacy.data?.url && ['tunnel', 'redirect'].includes(legacy.data.status)) return legacy.data;
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -925,12 +959,16 @@
   }
   async function downloadSelected() {
     const media = state.media;
-    if (!media || state.busy || !qualityOptions().length) return;
+    if (!media || state.busy || !activeQualityOptions().length) return;
     const taskId = state.currentTask;
     const selectedId = ui.qualitySelect.value;
     state.selectedQuality = selectedId;
     savePreferences();
-    const option = qualityOptions().find((item) => String(item.id) === selectedId) || qualityOptions()[0];
+    const option = activeQualityOptions().find((item) => String(item.id) === selectedId) || activeQualityOptions()[0];
+    const outputFormat = ui.formatSelect.hidden ? 'original' : ui.formatSelect.value;
+    const audioQuality = state.mode === 'audio' ? selectedId : 'best';
+    if (state.mode === 'audio') state.audioFormat = outputFormat; else state.videoFormat = outputFormat;
+    if (state.mode === 'audio') state.audioQuality = audioQuality;
     ui.saveDialog.close();
     state.busy = true;
     const controller = new AbortController(); state.downloadController = controller;
@@ -953,11 +991,12 @@
           ui.managerStatus.textContent = `Memproses melalui API ${index + 1} dari ${state.candidates.length}...`;
           const stopPolling = startProgressPolling(base, media.url, state.mode, controller.signal);
           let result;
-          try { result = await getTunnelFromBase(base, media.url, state.mode, selectedId, true, controller.signal); }
+          try { result = await getTunnelFromBase(base, media.url, state.mode, state.mode === 'audio' ? 'best' : selectedId, outputFormat, audioQuality, true, controller.signal); }
           finally { stopPolling(); }
           if (!result?.url) continue;
           const targetUrl = fileUrlForBase(result.url, base);
-          const fileName = result.filename || `${state.mode === 'audio' ? 'petik-audio.mp3' : 'petik-video.mp4'}`;
+          const fallbackExt = outputFormat !== 'original' ? outputFormat : (state.mode === 'audio' ? 'm4a' : 'mp4');
+          const fileName = result.filename || `petik-${state.mode}.${fallbackExt}`;
           // Unduhan ditangani browser (Chrome/Safari/lainnya) lewat daftar unduhannya sendiri.
           ui.progress.style.width = '100%';
           ui.managerStatus.textContent = 'Siap. Unduhan dikirim ke browser; periksa daftar unduhan browser atau aplikasi File. Jika tidak mulai, tekan Unduh sekarang.';
@@ -1018,6 +1057,26 @@
       }
     }
   }
+  function openGallerySettings() {
+    const selected = galleryMediaItems().filter((item) => state.selectedMedia.has(Number(item.id)));
+    if (!selected.length) { setStatus('Pilih minimal satu media.', 'error'); return; }
+    const types = new Set(selected.map((item) => item.type || (item.kind === 'video' ? 'video' : item.kind === 'audio' ? 'audio' : 'photo')));
+    ui.photoSettings.hidden = !types.has('photo');
+    ui.videoSettings.hidden = !types.has('video');
+    ui.audioSettings.hidden = !types.has('audio');
+    if (!ui.gallerySettingsDialog.open) ui.gallerySettingsDialog.showModal();
+  }
+
+  function confirmGallerySettings() {
+    state.gallerySettings = {
+      photoFormat: ui.galleryPhotoFormat.value, photoResolution: ui.galleryPhotoResolution.value,
+      videoFormat: ui.galleryVideoFormat.value, videoQuality: ui.galleryVideoQuality.value,
+      audioFormat: ui.galleryAudioFormat.value, audioQuality: ui.galleryAudioQuality.value
+    };
+    ui.gallerySettingsDialog.close();
+    downloadGallerySelection();
+  }
+
   async function downloadGallerySelection() {
     const media = state.media;
     if (!media || state.busy || !media.base) return;
@@ -1030,17 +1089,17 @@
     let individualLinksReady = false;
     renderGallery();
     if (ui.saveOpen) ui.saveOpen.disabled = true;
-    showManager(true, ui.galleryZip.checked ? 'Mengemas foto dan video menjadi ZIP' : `Mengunduh ${indices.length} media`, 'Meminta media dari server...');
+    showManager(true, ui.galleryZip.checked ? 'Mengemas media menjadi ZIP' : `Mengunduh ${indices.length} media`, 'Meminta media dari server...');
     try {
-      ui.managerStatus.textContent = media.platform === 'threads' ? 'Mengambil foto dan video Threads dari halaman publik...' : 'Mengambil media terpilih dari sumber...' ;
-      const result = await postJson(`${media.base}/api/gallery/download`, { url: media.url, indices, zip: ui.galleryZip.checked }, 300000, controller.signal);
+      ui.managerStatus.textContent = media.platform === 'threads' ? 'Mengambil media Threads dari halaman publik...' : 'Mengambil media terpilih dari sumber...' ;
+      const result = await postJson(`${media.base}/api/gallery/download`, { url: media.url, indices, zip: ui.galleryZip.checked, ...(state.gallerySettings || {}) }, 300000, controller.signal);
       if (!result.response.ok) {
         const detail = result.data?.error?.context?.message || result.data?.error?.message || `Server mengembalikan HTTP ${result.response.status}.`;
         throw new Error(detail);
       }
       if (result.data?.status === 'tunnel' && result.data.url) {
         const zipUrl = fileUrlForBase(result.data.url, media.base);
-        const zipName = result.data.filename || 'petik-foto.zip';
+        const zipName = result.data.filename || 'petik-media.zip';
         ui.progress.style.width = '100%';
         ui.managerStatus.textContent = 'Arsip ZIP siap. Unduhan dikirim ke browser; jika tidak mulai, tekan Unduh sekarang.';
         showManualDownload(zipUrl, zipName, 'Unduh ZIP');
@@ -1145,7 +1204,8 @@
     renderGallery();
   });
   ui.galleryNone.addEventListener('click', () => { state.selectedMedia.clear(); renderGallery(); });
-  ui.galleryDownload.addEventListener('click', downloadGallerySelection);
+  ui.galleryDownload.addEventListener('click', openGallerySettings);
+  ui.gallerySettingsConfirm.addEventListener('click', confirmGallerySettings);
   async function checkOneApi(label, base) {
     try {
       const response = await fetch(`${base}/health`, { headers: { 'Accept': 'application/json' }, signal: timeoutSignal(15000) });
