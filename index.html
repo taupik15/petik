@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Petik — pengunduh video, audio, dan foto publik dari YouTube, Instagram, Facebook, TikTok, X, Reddit, Vimeo, Pinterest, SoundCloud, Telegram, Threads, Snapchat, Dailymotion, dan LinkedIn.">
+  <meta name="description" content="Petik — pengunduh media dari tautan publik yang didukung.">
   <meta name="theme-color" content="#f6f1e8">
   <title>Petik — Downloader Media Publik</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560;1,9..144,640&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/index-CmY0gYam.css">
-  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.13.0">
-  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.13.0">
+  <link rel="stylesheet" href="./assets/petik-gallery-v3_7.css?v=3.14.0">
+  <link rel="stylesheet" href="./assets/petik-v3_7.css?v=3.14.0">
   <script defer src="./assets/petik-youtube-v1_16_1.js?v=1.21.0"></script>
-  <script defer src="./assets/petik-app-v3_13.js?v=3.13.0"></script>
+  <script defer src="./assets/petik-app-v3_14.js?v=3.14.0"></script>
   <script defer src="./assets/petik-recovery-v1_21.js?v=1.21.0"></script>
 </head>
 <body>
@@ -32,13 +32,14 @@
       <button class="icon-button" id="settings-open" type="button" aria-label="Pengaturan" title="Pengaturan">⚙</button>
     </header>
 
-    <p class="intro">Unduh video, audio, foto, dan carousel publik dari YouTube, Instagram, Facebook, TikTok, X, Reddit, Vimeo, Pinterest, SoundCloud, Telegram, Threads, Snapchat, Dailymotion, dan LinkedIn. Petik memproses media sementara untuk dikirim ke perangkatmu.</p>
+    <p class="intro">Unduh video, audio, foto, dan carousel dari tautan publik yang didukung. Tempel tautan untuk memeriksa ketersediaan media; Petik memproses media sementara untuk dikirim ke perangkatmu.</p>
     <div class="platform-list" id="platform-list" aria-label="Platform didukung"></div>
 
     <form class="input-card" id="download-form">
       <label class="field-label" for="source-url">Tautan video, audio, foto, atau carousel</label>
       <div class="url-row">
         <input id="source-url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://..." required>
+        <button class="clear-url-button" id="clear-url-button" type="button" aria-label="Hapus tautan" title="Hapus tautan">×</button>
         <button class="paste-button" id="paste-button" type="button">Tempel</button>
       </div>
       <p class="detected-platform" id="detected-platform" aria-live="polite"></p>
@@ -76,6 +77,7 @@
       <video id="media-preview" controls playsinline preload="none" hidden aria-label="Pratinjau video"></video>
       <img id="media-image-preview" alt="Pratinjau foto" hidden>
       <audio id="media-audio-preview" controls preload="none" hidden aria-label="Pratinjau audio"></audio>
+      <iframe id="music-embed" title="Pemutar Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
     </section>
 
     <section id="gallery-panel" class="gallery-panel" hidden aria-live="polite">
